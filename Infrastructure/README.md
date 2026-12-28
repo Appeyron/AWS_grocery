@@ -5,6 +5,8 @@ Creates the complete AWS environment for GroceryMate in `eu-central-1`.
 ```
 Internet -> ALB (port 80) -> EC2 with Docker (port 5000) -> RDS PostgreSQL (port 5432)
             public subnets   public subnet                  private subnets
+                                   |
+                                   +--> S3 avatars
 ```
 
 | File | Content |
@@ -17,6 +19,8 @@ Internet -> ALB (port 80) -> EC2 with Docker (port 5000) -> RDS PostgreSQL (port
 | `compute.tf` | EC2 instance and SSH key |
 | `user_data.sh.tftpl` | First boot: installs Docker, loads the data, starts the app |
 | `loadbalancer.tf` | Load balancer, target group with health check on `/health`, listener |
+| `storage.tf` | Private S3 bucket for avatars: encrypted, versioned, lifecycle rule |
+| `iam.tf` | IAM role for EC2: read and write avatars only |
 | `outputs.tf` | App URL, SSH command, database endpoint |
 
 ## Usage
@@ -28,6 +32,7 @@ cp terraform.tfvars.example terraform.tfvars   # enter your own IP
 terraform init
 terraform plan -out=grocery.tfplan
 terraform apply grocery.tfplan
+aws s3 cp ../backend/avatar/user_default.png "s3://$(terraform output -raw avatar_bucket)/avatars/user_default.png"
 terraform destroy                              # stops the costs
 ```
 

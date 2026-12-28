@@ -12,3 +12,8 @@ output "rds_endpoint" {
   description = "Private database address, reachable only from the EC2 instance"
   value       = aws_db_instance.main.address
 }
+
+output "avatar_bucket" {
+  description = "Bucket for user avatars"
+  value       = aws_s3_bucket.avatars.bucket
+}

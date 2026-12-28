@@ -34,6 +34,9 @@ install -m 600 /dev/null /opt/grocery.env
 cat > /opt/grocery.env <<'ENV'
 JWT_SECRET_KEY=${jwt_secret}
 POSTGRES_URI=postgresql://${db_user}:${db_password}@${db_host}:5432/${db_name}
+USE_S3_STORAGE=true
+S3_BUCKET_NAME=${avatar_bucket}
+S3_REGION=${region}
 PYTHONUNBUFFERED=1
 ENV
 

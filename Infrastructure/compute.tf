@@ -24,16 +24,19 @@ resource "aws_instance" "app" {
   subnet_id              = aws_subnet.public[0].id
   vpc_security_group_ids = [aws_security_group.app.id]
   key_name               = aws_key_pair.main.key_name
+  iam_instance_profile   = aws_iam_instance_profile.app.name
 
   # Runs once at first boot: installs Docker, loads the database, starts the app.
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
-    repo_url    = var.repo_url
-    repo_branch = var.repo_branch
-    db_host     = aws_db_instance.main.address
-    db_name     = aws_db_instance.main.db_name
-    db_user     = aws_db_instance.main.username
-    db_password = random_password.db.result
-    jwt_secret  = random_password.jwt.result
+    repo_url      = var.repo_url
+    repo_branch   = var.repo_branch
+    region        = var.region
+    avatar_bucket = aws_s3_bucket.avatars.bucket
+    db_host       = aws_db_instance.main.address
+    db_name       = aws_db_instance.main.db_name
+    db_user       = aws_db_instance.main.username
+    db_password   = random_password.db.result
+    jwt_secret    = random_password.jwt.result
   })
   user_data_replace_on_change = true
 
@@ -45,15 +48,18 @@ resource "aws_instance" "app" {
 
   metadata_options {
     http_tokens = "required"
+    # 2 instead of 1, otherwise the app inside the container cannot use the role.
+    http_put_response_hop_limit = 2
   }
 
   tags = { Name = "${var.project}-app" }
 
-  # The first boot needs internet access.
+  # The first boot needs internet access, the database and the role.
   depends_on = [
     aws_route_table_association.public,
     aws_vpc_security_group_egress_rule.app_all,
     aws_vpc_security_group_ingress_rule.db_from_app,
+    aws_iam_role_policy.app,
   ]
 
   lifecycle {
