@@ -1,0 +1,46 @@
+#!/bin/bash
+# First boot of the EC2 instance. Log: /var/log/cloud-init-output.log
+set -euo pipefail
+
+# Swap space, because t3.micro has only 1 GB of memory
+dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+dnf install -y docker git postgresql16
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+git clone --depth 1 --branch "${repo_branch}" "${repo_url}" /opt/grocery
+cd /opt/grocery/backend
+
+# Load the sample data, but only into an empty database
+export PGHOST="${db_host}" PGUSER="${db_user}" PGPASSWORD="${db_password}" PGDATABASE="${db_name}"
+until pg_isready -q; do sleep 5; done
+if [ "$(psql -Atc "SELECT to_regclass('public.products') IS NULL")" = "t" ]; then
+  psql -q -v ON_ERROR_STOP=1 --single-transaction -f app/sqlite_dump_clean.sql
+  # The dump does not raise the ID counters; without this, registration fails
+  psql -v ON_ERROR_STOP=1 <<'SQL'
+SELECT setval('users_id_seq', (SELECT max(id) FROM users)),
+       setval('products_id_seq', (SELECT max(id) FROM products)),
+       setval('reviews_id_seq', (SELECT max(id) FROM reviews));
+SQL
+fi
+
+# Settings are passed at runtime, so no secret ends up in the image
+install -m 600 /dev/null /opt/grocery.env
+cat > /opt/grocery.env <<'ENV'
+JWT_SECRET_KEY=${jwt_secret}
+POSTGRES_URI=postgresql://${db_user}:${db_password}@${db_host}:5432/${db_name}
+PYTHONUNBUFFERED=1
+ENV
+
+touch .env # the Dockerfile copies this file, it stays empty
+docker build -t grocerymate .
+docker run -d --name grocerymate --restart unless-stopped \
+  -p 5000:5000 --env-file /opt/grocery.env \
+  grocerymate gunicorn --bind 0.0.0.0:5000 --timeout 120 run:app
+
+echo "GroceryMate bootstrap finished"

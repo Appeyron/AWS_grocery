@@ -1,0 +1,12 @@
+# Provider downloads
+.terraform/
+
+# State and plans contain passwords in plain text
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Personal values
+*.tfvars
+!*.tfvars.example
