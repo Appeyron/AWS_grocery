@@ -9,7 +9,7 @@ mkswap /swapfile
 swapon /swapfile
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
-dnf install -y docker git postgresql16
+dnf install -y docker git postgresql16 awscli-2
 systemctl enable --now docker
 usermod -aG docker ec2-user
 
@@ -29,21 +29,37 @@ SELECT setval('users_id_seq', (SELECT max(id) FROM users)),
 SQL
 fi
 
-# Settings are passed at runtime, so no secret ends up in the image
-install -m 600 /dev/null /opt/grocery.env
-cat > /opt/grocery.env <<'ENV'
+# Secrets, passed at runtime so they do not end up in the image
+install -m 600 /dev/null /opt/grocery-secrets.env
+cat > /opt/grocery-secrets.env <<'ENV'
 JWT_SECRET_KEY=${jwt_secret}
 POSTGRES_URI=postgresql://${db_user}:${db_password}@${db_host}:5432/${db_name}
-USE_S3_STORAGE=true
-S3_BUCKET_NAME=${avatar_bucket}
-S3_REGION=${region}
 PYTHONUNBUFFERED=1
 ENV
 
 touch .env # the Dockerfile copies this file, it stays empty
 docker build -t grocerymate .
+
+# Reads the configuration from Parameter Store and (re)starts the app.
+# Run "sudo grocery-start" again after changing a parameter.
+cat > /usr/local/bin/grocery-start <<'START'
+#!/bin/bash
+set -euo pipefail
+for attempt in $(seq 1 12); do
+  aws ssm get-parameters-by-path --region "${region}" --path "${parameter_path}" \
+    --query 'Parameters[].[Name,Value]' --output text |
+    awk -F'\t' '{n = split($1, part, "/"); print part[n] "=" $2}' > /opt/grocery-config.env || true
+  [ -s /opt/grocery-config.env ] && break
+  sleep 10 # a new IAM role needs a moment
+done
+[ -s /opt/grocery-config.env ] || { echo "No parameters found"; exit 1; }
+
+docker rm -f grocerymate 2>/dev/null || true
 docker run -d --name grocerymate --restart unless-stopped \
-  -p 5000:5000 --env-file /opt/grocery.env \
+  -p 5000:5000 --env-file /opt/grocery-secrets.env --env-file /opt/grocery-config.env \
   grocerymate gunicorn --bind 0.0.0.0:5000 --timeout 120 run:app
+START
+chmod 755 /usr/local/bin/grocery-start
+/usr/local/bin/grocery-start
 
 echo "GroceryMate bootstrap finished"

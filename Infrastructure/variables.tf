@@ -77,3 +77,9 @@ variable "repo_branch" {
   type        = string
   default     = "version2"
 }
+
+variable "max_avatar_kb" {
+  description = "Largest avatar the Lambda function accepts, in KB"
+  type        = number
+  default     = 1024
+}

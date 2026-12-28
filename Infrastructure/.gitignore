@@ -1,6 +1,9 @@
 # Provider downloads
 .terraform/
 
+# Generated Lambda packages
+.build/
+
 # State and plans contain passwords in plain text
 *.tfstate
 *.tfstate.*

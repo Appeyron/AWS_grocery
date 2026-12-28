@@ -22,6 +22,15 @@ data "aws_iam_policy_document" "app" {
     actions   = ["s3:GetObject", "s3:PutObject"]
     resources = ["${aws_s3_bucket.avatars.arn}/avatars/*"]
   }
+
+  statement {
+    sid     = "ReadAppConfig"
+    actions = ["ssm:GetParametersByPath"]
+    resources = [
+      "${local.parameter_arn}/app",
+      "${local.parameter_arn}/app/*",
+    ]
+  }
 }
 
 resource "aws_iam_role_policy" "app" {

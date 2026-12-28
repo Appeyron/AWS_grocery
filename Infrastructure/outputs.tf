@@ -17,3 +17,8 @@ output "avatar_bucket" {
   description = "Bucket for user avatars"
   value       = aws_s3_bucket.avatars.bucket
 }
+
+output "avatar_check_logs" {
+  description = "Shows the log of the avatar check Lambda"
+  value       = "aws logs tail ${aws_cloudwatch_log_group.avatar_check.name} --region ${var.region} --since 1h"
+}

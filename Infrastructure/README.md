@@ -6,7 +6,8 @@ Creates the complete AWS environment for GroceryMate in `eu-central-1`.
 Internet -> ALB (port 80) -> EC2 with Docker (port 5000) -> RDS PostgreSQL (port 5432)
             public subnets   public subnet                  private subnets
                                    |
-                                   +--> S3 avatars
+                                   +--> S3 avatars --> Lambda avatar check
+                                   +--> Parameter Store (configuration)
 ```
 
 | File | Content |
@@ -20,7 +21,10 @@ Internet -> ALB (port 80) -> EC2 with Docker (port 5000) -> RDS PostgreSQL (port
 | `user_data.sh.tftpl` | First boot: installs Docker, loads the data, starts the app |
 | `loadbalancer.tf` | Load balancer, target group with health check on `/health`, listener |
 | `storage.tf` | Private S3 bucket for avatars: encrypted, versioned, lifecycle rule |
-| `iam.tf` | IAM role for EC2: read and write avatars only |
+| `iam.tf` | IAM role for EC2: avatars and app configuration only |
+| `parameters.tf` | Configuration values in Parameter Store |
+| `lambda.tf`, `lambda/` | Function that checks each uploaded avatar, with its own IAM role |
+| `practice/hello-api/` | Separate exercise: Hello World with API Gateway and Lambda |
 | `outputs.tf` | App URL, SSH command, database endpoint |
 
 ## Usage

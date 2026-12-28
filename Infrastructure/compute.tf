@@ -28,15 +28,15 @@ resource "aws_instance" "app" {
 
   # Runs once at first boot: installs Docker, loads the database, starts the app.
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
-    repo_url      = var.repo_url
-    repo_branch   = var.repo_branch
-    region        = var.region
-    avatar_bucket = aws_s3_bucket.avatars.bucket
-    db_host       = aws_db_instance.main.address
-    db_name       = aws_db_instance.main.db_name
-    db_user       = aws_db_instance.main.username
-    db_password   = random_password.db.result
-    jwt_secret    = random_password.jwt.result
+    repo_url       = var.repo_url
+    repo_branch    = var.repo_branch
+    region         = var.region
+    parameter_path = "${local.parameter_path}/app"
+    db_host        = aws_db_instance.main.address
+    db_name        = aws_db_instance.main.db_name
+    db_user        = aws_db_instance.main.username
+    db_password    = random_password.db.result
+    jwt_secret     = random_password.jwt.result
   })
   user_data_replace_on_change = true
 
@@ -54,12 +54,13 @@ resource "aws_instance" "app" {
 
   tags = { Name = "${var.project}-app" }
 
-  # The first boot needs internet access, the database and the role.
+  # The first boot needs internet access, the database, the role and the parameters.
   depends_on = [
     aws_route_table_association.public,
     aws_vpc_security_group_egress_rule.app_all,
     aws_vpc_security_group_ingress_rule.db_from_app,
     aws_iam_role_policy.app,
+    aws_ssm_parameter.app,
   ]
 
   lifecycle {
